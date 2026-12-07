@@ -1,5 +1,6 @@
 const KV_URL = process.env.KV_REST_API_URL;
 const KV_TOKEN = process.env.KV_REST_API_TOKEN;
+const DISCORD_WEBHOOK_URL = process.env.DISCORD_WEBHOOK_URL;
 
 async function incrementVisitorCount() {
   if (!KV_URL || !KV_TOKEN) return -1;
@@ -12,6 +13,23 @@ async function incrementVisitorCount() {
   } catch (err) {
     console.error('KV increment failed:', err.message);
     return -1;
+  }
+}
+
+async function sendDiscordNotification(embed) {
+  if (!DISCORD_WEBHOOK_URL) {
+    console.warn('DISCORD_WEBHOOK_URL is not set; skipping Discord notification');
+    return;
+  }
+  try {
+    const res = await fetch(DISCORD_WEBHOOK_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ embeds: [embed] })
+    });
+    if (!res.ok) console.error('Discord webhook failed with status', res.status);
+  } catch (err) {
+    console.error('Discord webhook failed:', err.message);
   }
 }
 
@@ -43,11 +61,7 @@ export default async function handler(req, res) {
 
   const [count] = await Promise.all([
     incrementVisitorCount(),
-    fetch('https://discord.com/api/webhooks/1520365262120030330/qEWpRt7pC-Q5yrg9Ps4yd6gO9G08HXPbFhP7YUfiAQpihvmpe2uwpIsf9m2QllkPI45c', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ embeds: [embed] })
-    }).catch(err => console.error('Discord webhook failed:', err.message))
+    sendDiscordNotification(embed)
   ]);
 
   res.status(200).json({ ok: true, count });
